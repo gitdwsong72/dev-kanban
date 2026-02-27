@@ -5,13 +5,15 @@ import { FilterBar } from './domains/kanban/components/FilterBar';
 import { TaskCreateForm } from './domains/kanban/components/TaskCreateForm';
 import { ActivityFeed } from './domains/kanban/components/ActivityFeed';
 import { AuthModal } from './domains/auth/components/AuthModal';
+import { LoginModal } from './domains/auth/components/LoginModal';
 import { useAuthStore } from './domains/auth/stores/authStore';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { Plus, ShieldCheck, LogIn, User } from 'lucide-react';
 
 export default function App() {
   const [showCreate, setShowCreate] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const { step, method, identifier } = useAuthStore();
+  const [showLogin, setShowLogin] = useState(false);
+  const { step, method, identifier, isLoggedIn, loginUser } = useAuthStore();
   const isVerified = step === 'done';
 
   return (
@@ -24,6 +26,26 @@ export default function App() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          {/* 로그인 상태 버튼 */}
+          {isLoggedIn && loginUser ? (
+            <button
+              onClick={() => setShowLogin(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-sm font-medium hover:bg-blue-200 transition-colors"
+            >
+              <User size={15} />
+              {loginUser.name}
+            </button>
+          ) : (
+            <button
+              onClick={() => setShowLogin(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-200 transition-colors"
+            >
+              <LogIn size={15} />
+              로그인
+            </button>
+          )}
+
+          {/* 본인인증 버튼 */}
           {isVerified ? (
             <button
               onClick={() => setShowAuth(true)}
@@ -41,6 +63,7 @@ export default function App() {
               본인인증
             </button>
           )}
+
           <button
             onClick={() => setShowCreate(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
@@ -62,6 +85,7 @@ export default function App() {
 
       {showCreate && <TaskCreateForm onClose={() => setShowCreate(false)} />}
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
+      {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
     </div>
   );
 }

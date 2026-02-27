@@ -17,3 +17,22 @@ export interface AuthResult {
   type: AuthMethod;
   identifier: string;
 }
+
+// ── 로그인/회원가입 전용 타입 ──────────────────────────────
+export interface LoginUser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface LoginResult {
+  message: string;
+  token: string;
+  user: LoginUser;
+}
+
+export interface RegisterResult {
+  message: string;
+  token: string;
+  user: LoginUser;
+}

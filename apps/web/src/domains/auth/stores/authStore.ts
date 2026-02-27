@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import { authApi } from '../api/auth';
-import type { AuthMethod, AuthStep } from '../types/auth';
+import type { AuthMethod, AuthStep, LoginUser } from '../types/auth';
 
 interface AuthStoreState {
   method: AuthMethod;
@@ -14,6 +14,11 @@ interface AuthStoreState {
   // 개발용 힌트 (OTP/이메일 토큰)
   devHint: string | null;
 
+  // ── 로그인/회원가입 상태 ──────────────────────────────
+  loginToken: string | null;
+  loginUser: LoginUser | null;
+  isLoggedIn: boolean;
+
   setMethod: (method: AuthMethod) => void;
   setIdentifier: (identifier: string) => void;
   clearError: () => void;
@@ -23,9 +28,18 @@ interface AuthStoreState {
   verifyPhoneOtp: (otp: string) => Promise<void>;
   sendEmailVerification: () => Promise<void>;
   verifyEmailToken: (token: string) => Promise<void>;
+
+  // ── 로그인/회원가입/로그아웃 액션 ────────────────────
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name: string) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
-const INITIAL: Pick<AuthStoreState, 'method' | 'step' | 'identifier' | 'token' | 'verifiedAt' | 'error' | 'loading' | 'devHint'> = {
+const INITIAL: Pick<
+  AuthStoreState,
+  'method' | 'step' | 'identifier' | 'token' | 'verifiedAt' | 'error' | 'loading' | 'devHint' |
+  'loginToken' | 'loginUser' | 'isLoggedIn'
+> = {
   method: 'phone',
   step: 'input',
   identifier: '',
@@ -34,6 +48,9 @@ const INITIAL: Pick<AuthStoreState, 'method' | 'step' | 'identifier' | 'token' |
   error: null,
   loading: false,
   devHint: null,
+  loginToken: null,
+  loginUser: null,
+  isLoggedIn: false,
 };
 
 export const useAuthStore = create<AuthStoreState>()(
@@ -90,8 +107,54 @@ export const useAuthStore = create<AuthStoreState>()(
             set({ error: msg, loading: false });
           }
         },
+
+        // ── 로그인/회원가입/로그아웃 ──────────────────────────
+        login: async (email, password) => {
+          set({ loading: true, error: null });
+          try {
+            const res = await authApi.login(email, password);
+            set({ loginToken: res.token, loginUser: res.user, isLoggedIn: true, loading: false, error: null });
+          } catch (err: unknown) {
+            const msg = getErrorMessage(err) ?? '로그인에 실패했습니다';
+            set({ error: msg, loading: false });
+          }
+        },
+
+        register: async (email, password, name) => {
+          set({ loading: true, error: null });
+          try {
+            const res = await authApi.register(email, password, name);
+            set({ loginToken: res.token, loginUser: res.user, isLoggedIn: true, loading: false, error: null });
+          } catch (err: unknown) {
+            const msg = getErrorMessage(err) ?? '회원가입에 실패했습니다';
+            set({ error: msg, loading: false });
+          }
+        },
+
+        logout: async () => {
+          set({ loading: true, error: null });
+          try {
+            const { loginToken } = get();
+            if (loginToken) {
+              await authApi.logout(loginToken);
+            }
+          } catch {
+            // 로그아웃은 항상 로컬 상태를 초기화
+          } finally {
+            set({ loginToken: null, loginUser: null, isLoggedIn: false, loading: false });
+          }
+        },
       }),
-      { name: 'auth-store', partialize: (s) => ({ token: s.token, verifiedAt: s.verifiedAt }) },
+      {
+        name: 'auth-store',
+        partialize: (s) => ({
+          token: s.token,
+          verifiedAt: s.verifiedAt,
+          loginToken: s.loginToken,
+          loginUser: s.loginUser,
+          isLoggedIn: s.isLoggedIn,
+        }),
+      },
     ),
     { name: 'auth-store' },
   ),

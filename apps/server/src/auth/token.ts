@@ -2,12 +2,22 @@ import { createHmac, randomBytes } from 'node:crypto';
 
 const SECRET = process.env['AUTH_SECRET'] ?? 'dev-kanban-auth-secret-change-in-prod';
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30일
+const LOGIN_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7일
 
 export interface TokenPayload {
   id: string;
   type: 'phone' | 'email';
   identifier: string;
   verifiedAt: string;
+  exp: number;
+}
+
+export interface LoginTokenPayload {
+  sub: string;   // user id
+  email: string;
+  name: string;
+  type: 'login';
+  iat: number;
   exp: number;
 }
 
@@ -44,6 +54,40 @@ export function verifyAuthToken(token: string): TokenPayload | null {
 
   try {
     const payload = JSON.parse(parseB64url(encodedPayload)) as TokenPayload;
+    if (Date.now() > payload.exp) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+/** JWT-style 로그인 토큰 생성 (HMAC-SHA256 서명) */
+export function createLoginToken(userId: string, email: string, name: string): string {
+  const payload: LoginTokenPayload = {
+    sub: userId,
+    email,
+    name,
+    type: 'login',
+    iat: Date.now(),
+    exp: Date.now() + LOGIN_TOKEN_TTL_MS,
+  };
+  const encodedPayload = b64url(JSON.stringify(payload));
+  const sig = createHmac('sha256', SECRET).update(encodedPayload).digest('base64url');
+  return `${encodedPayload}.${sig}`;
+}
+
+/** 로그인 토큰 검증 */
+export function verifyLoginToken(token: string): LoginTokenPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+
+  const [encodedPayload, sig] = parts as [string, string];
+  const expectedSig = createHmac('sha256', SECRET).update(encodedPayload).digest('base64url');
+  if (sig !== expectedSig) return null;
+
+  try {
+    const payload = JSON.parse(parseB64url(encodedPayload)) as LoginTokenPayload;
+    if (payload.type !== 'login') return null;
     if (Date.now() > payload.exp) return null;
     return payload;
   } catch {
