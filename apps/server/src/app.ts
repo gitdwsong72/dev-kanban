@@ -3,6 +3,7 @@ import cors from 'cors';
 import { tasksRouter } from './routes/tasks.js';
 import { authRouter } from './routes/auth.js';
 import { loginRouter } from './routes/login.js';
+import { paymentRouter } from './routes/payment.js';
 import { purgeExpired } from './auth/store.js';
 
 const app = express();
@@ -13,6 +14,7 @@ app.use(express.json());
 app.use('/api', tasksRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/login', loginRouter);
+app.use('/api', paymentRouter);
 
 // 5분마다 만료된 OTP/토큰 정리
 setInterval(purgeExpired, 5 * 60 * 1000);

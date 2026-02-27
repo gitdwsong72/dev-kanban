@@ -6,13 +6,15 @@ import { TaskCreateForm } from './domains/kanban/components/TaskCreateForm';
 import { ActivityFeed } from './domains/kanban/components/ActivityFeed';
 import { AuthModal } from './domains/auth/components/AuthModal';
 import { LoginModal } from './domains/auth/components/LoginModal';
+import { PaymentModal } from './domains/payment/components/PaymentModal';
 import { useAuthStore } from './domains/auth/stores/authStore';
-import { Plus, ShieldCheck, LogIn, User } from 'lucide-react';
+import { Plus, ShieldCheck, LogIn, User, CreditCard } from 'lucide-react';
 
 export default function App() {
   const [showCreate, setShowCreate] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
   const { step, method, identifier, isLoggedIn, loginUser } = useAuthStore();
   const isVerified = step === 'done';
 
@@ -65,6 +67,14 @@ export default function App() {
           )}
 
           <button
+            onClick={() => setShowPayment(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-100 text-violet-700 rounded-lg text-sm font-medium hover:bg-violet-200 transition-colors"
+          >
+            <CreditCard size={15} />
+            결제
+          </button>
+
+          <button
             onClick={() => setShowCreate(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
           >
@@ -86,6 +96,7 @@ export default function App() {
       {showCreate && <TaskCreateForm onClose={() => setShowCreate(false)} />}
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
       {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
+      {showPayment && <PaymentModal onClose={() => setShowPayment(false)} />}
     </div>
   );
 }

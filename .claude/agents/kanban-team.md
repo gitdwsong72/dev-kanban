@@ -84,23 +84,67 @@ Team Lead가 직접 수행합니다.
 ### 칸반 등록 순서
 
 ```
-1. 부모 태스크 생성:
-   kanban_create_task(docNumber, title, description, columnId: 'backlog')
+1. 부모 태스크 생성 — description에 PRD 수준 상세 내용 포함:
+   kanban_create_task(
+     docNumber: 'SKTL-XXXX',
+     title: '기능명',
+     description: '''
+       ## {기능명}
+
+       ### 요구사항
+       - 항목별 상세 요구사항
+
+       ### 데이터 모델
+       인터페이스/타입 정의 (코드 블록)
+
+       ### API 엔드포인트
+       - METHOD /path — 설명
+         Request: { 필드 }
+         Response: { 필드 }
+
+       ### UI 컴포넌트
+       - ComponentName: 역할 및 동작
+
+       ### 비즈니스 규칙
+       - 유효성 검증, 제약 조건
+
+       ### 서브태스크
+       - SKTL-XXXX.1: [역할] 작업명
+       - SKTL-XXXX.2: [역할] 작업명
+     '''
+   )
    → parentId 저장
 
-2. sub-task 생성 (2~4개):
+2. sub-task 생성 (2~4개) — 각 sub-task description도 구체적으로:
    kanban_create_task(
      docNumber: '{부모번호}.{n}',   // 예: SKTL-0001.1
      title: '[Frontend] ...',
-     description: '상세 작업 내용',
+     description: '''
+       ## [역할] 작업명
+
+       ### 구현 파일
+       - path/to/file.ts — 역할
+
+       ### 데이터 모델 / 타입 (해당 시)
+       TypeScript 인터페이스 코드 블록
+
+       ### API 상세 / 컴포넌트 상세
+       엔드포인트 스펙 또는 컴포넌트 구조
+
+       ### 완료 조건
+       - [ ] 체크리스트
+       - [ ] tsc --noEmit 통과
+     ''',
      columnId: 'backlog',
-     parentTaskId: parentId        // POST body 포함
+     parentTaskId: parentId
    )
 
 3. 부모 + sub-task 모두 planner 배정 후 todo로 이동:
    kanban_assign_agent(role: 'planner')
    kanban_move_task(columnId: 'todo')
 ```
+
+> **핵심 원칙**: 칸반 카드의 description은 해당 태스크를 처음 보는 에이전트가 PRD 없이도 구현할 수 있을 만큼 상세해야 합니다. 데이터 모델, API 스펙, 파일 목록, 완료 조건을 반드시 포함합니다.
 
 ### Sub-task 분해 가이드
 
