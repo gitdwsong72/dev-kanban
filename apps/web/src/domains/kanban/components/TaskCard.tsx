@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { PriorityBadge } from './PriorityBadge';
 import { AgentBadge } from './AgentBadge';
+import { kanbanApi } from '../api/kanban';
 import type { Task } from '../types/kanban';
 
 interface Props {
@@ -13,6 +15,8 @@ export function TaskCard({ task, onClick }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
   });
+  const [triggering, setTriggering] = useState(false);
+  const [triggered, setTriggered] = useState(!!task.triggeredAt);
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -21,6 +25,23 @@ export function TaskCard({ task, onClick }: Props) {
   };
 
   const visibleAgents = task.assignedAgents.slice(0, 3);
+
+  const isSubTask = !!task.parentTaskId;
+  const showAiButton = task.columnId === 'backlog' && !isSubTask && !triggered;
+
+  async function handleTrigger(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (triggering || triggered) return;
+    setTriggering(true);
+    try {
+      await kanbanApi.triggerAI(task.id);
+      setTriggered(true);
+    } catch {
+      // 트리거 실패해도 UI에서 조용히 처리
+    } finally {
+      setTriggering(false);
+    }
+  }
 
   return (
     <div
@@ -39,6 +60,11 @@ export function TaskCard({ task, onClick }: Props) {
               ↩
             </span>
           )}
+          {isSubTask && (
+            <span className="text-xs bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full font-medium">
+              sub
+            </span>
+          )}
           <PriorityBadge priority={task.priority} />
         </div>
       </div>
@@ -53,6 +79,23 @@ export function TaskCard({ task, onClick }: Props) {
           {task.assignedAgents.length > 3 && (
             <span className="text-xs text-slate-400">+{task.assignedAgents.length - 3}</span>
           )}
+        </div>
+      )}
+
+      {showAiButton && (
+        <button
+          onClick={handleTrigger}
+          disabled={triggering}
+          className="mt-2 w-full text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border border-indigo-200 rounded px-2 py-1 transition-colors disabled:opacity-50"
+        >
+          {triggering ? '⏳ AI 처리 중...' : '🤖 AI 처리'}
+        </button>
+      )}
+
+      {triggered && task.columnId === 'backlog' && !isSubTask && (
+        <div className="mt-2 text-xs text-indigo-500 flex items-center gap-1">
+          <span>✓</span>
+          <span>AI 처리 요청됨</span>
         </div>
       )}
     </div>

@@ -1,10 +1,40 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { spawn } from 'child_process';
 import { readStore, writeStore } from '../storage.js';
 import { broadcast } from '../ws.js';
 import type { ColumnId, Priority, AgentRole, Task } from '../types.js';
 
 const router = Router();
+
+/**
+ * backlog에 새 태스크가 생성되면 Claude Code CLI를 자동으로 실행합니다.
+ * KANBAN_AUTO_TRIGGER=true 환경 변수가 설정된 경우에만 동작합니다.
+ */
+function triggerClaudeCode(task: Task): void {
+  if (process.env['KANBAN_AUTO_TRIGGER'] !== 'true') return;
+
+  const prompt = `@kanban-team ${task.docNumber} ${task.title}\n\n요청 내용: ${task.description}\n\n위 요청을 칸반 워크플로우에 따라 처리해주세요. sub-task로 분해하고 병렬 에이전트를 활용하세요.`;
+
+  const claudeProc = spawn('claude', ['-p', prompt, '--dangerously-skip-permissions'], {
+    cwd: process.cwd(),
+    env: { ...process.env },
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  claudeProc.stdout?.on('data', (data: Buffer) => {
+    console.log(`[AUTO-TRIGGER ${task.docNumber}]`, data.toString().trim());
+  });
+  claudeProc.stderr?.on('data', (data: Buffer) => {
+    console.error(`[AUTO-TRIGGER ERR ${task.docNumber}]`, data.toString().trim());
+  });
+  claudeProc.on('error', (err) => {
+    console.error(`[AUTO-TRIGGER] claude CLI 실행 실패: ${err.message}`);
+  });
+  claudeProc.unref();
+  console.log(`[AUTO-TRIGGER] Claude Code 실행 시작: ${task.docNumber} - ${task.title}`);
+}
 
 // GET /api/tasks
 router.get('/tasks', async (req, res) => {
@@ -51,6 +81,8 @@ router.post('/tasks', async (req, res) => {
     const store = await readStore();
     const maxOrder = store.tasks.reduce((m, t) => Math.max(m, t.order), -1);
 
+    const { parentTaskId } = req.body as { parentTaskId?: string };
+
     const task: Task = {
       id: uuidv4(),
       docNumber,
@@ -65,11 +97,17 @@ router.post('/tasks', async (req, res) => {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       order: maxOrder + 1,
+      ...(parentTaskId ? { parentTaskId } : {}),
     };
 
     store.tasks.push(task);
     await writeStore(store);
     broadcast(store.tasks);
+
+    // backlog 태스크 생성 시 자동 트리거 (sub-task는 제외)
+    if (task.columnId === 'backlog' && !task.parentTaskId) {
+      triggerClaudeCode(task);
+    }
 
     return res.status(201).json(task);
   } catch {
@@ -224,6 +262,25 @@ router.post('/tasks/:id/return-from-issue', async (req, res) => {
     return res.json(task);
   } catch {
     return res.status(500).json({ error: 'Failed to return from issue' });
+  }
+});
+
+// POST /api/tasks/:id/trigger  — 수동 AI 처리 트리거
+router.post('/tasks/:id/trigger', async (req, res) => {
+  try {
+    const store = await readStore();
+    const task = store.tasks.find((t) => t.id === req.params['id']);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+
+    task.triggeredAt = new Date().toISOString();
+    task.updatedAt = new Date().toISOString();
+    await writeStore(store);
+    broadcast(store.tasks);
+
+    triggerClaudeCode(task);
+    return res.json({ message: 'Claude Code 트리거 완료', triggeredAt: task.triggeredAt });
+  } catch {
+    return res.status(500).json({ error: 'Failed to trigger' });
   }
 });
 

@@ -31,4 +31,7 @@ export const kanbanApi = {
     httpClient.post<Task>(`/tasks/${id}/return-from-issue`, { returnTo, reason }).then((r) => r.data),
 
   getStats: () => httpClient.get<BoardStats>('/stats').then((r) => r.data),
+
+  triggerAI: (id: string) =>
+    httpClient.post<{ message: string; triggeredAt: string }>(`/tasks/${id}/trigger`).then((r) => r.data),
 };
