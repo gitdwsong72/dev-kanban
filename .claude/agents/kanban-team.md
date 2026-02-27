@@ -66,20 +66,67 @@ Phase 3: 완료 (Team Lead)
 
 Team Lead가 직접 수행합니다.
 
-### 수행 작업
+### Step 0-A: 슬러그 생성 및 프로젝트 경로 결정
+
+태스크 제목을 영문 소문자 slug로 변환하여 독립 프로젝트명을 결정합니다.
+
+```
+- 예: "로그인 기능 구현" → slug: "login"
+- 예: "결제 기능 구현" → slug: "payment"
+- 예: "장바구니 기능" → slug: "cart"
+- 프로젝트명 형식: sktl-{docNumber 숫자}-{slug}
+  예: sktl-0005-login, sktl-0006-payment
+- 프로젝트 경로: /Users/sktl/GITHUB/{프로젝트명}/
+  예: /Users/sktl/GITHUB/sktl-0005-login/
+```
+
+### Step 0-B: 독립 프로젝트 스캐폴딩
+
+요청 성격에 따라 프로젝트 유형을 선택하고 생성합니다.
+
+```bash
+# 프로젝트 유형 선택 기준:
+# - fullstack: Frontend(React) + Backend(FastAPI) 모두 필요한 경우
+# - frontend: React UI만 필요한 경우
+# - backend: API/서비스만 필요한 경우
+
+bash /Users/sktl/GITHUB/dev-standards/scripts/create-project.sh \
+  --name {프로젝트명} \
+  --type fullstack \
+  --output /Users/sktl/GITHUB/
+```
+
+> **스크립트가 없는 경우**: 수동으로 프로젝트 디렉토리를 생성합니다.
+> ```bash
+> mkdir -p /Users/sktl/GITHUB/{프로젝트명}
+> cd /Users/sktl/GITHUB/{프로젝트명}
+> git init
+> git commit --allow-empty -m "chore: init project {프로젝트명}"
+> ```
+
+### Step 0-C: 칸반 태스크 업데이트
+
+생성된 프로젝트 경로를 부모 태스크 description에 기록합니다.
+
+```
+kanban_update_task(
+  taskId: {부모 태스크 ID},
+  description: 기존 description + "\n\n## 프로젝트 경로\n{projectPath}"
+)
+```
+
+### Step 0-D: PRD 파싱 또는 요구사항 분석
 
 **PRD가 있는 경우 (권장):**
 1. PRD 인덱스 확인: `docs/prd/index.md` 읽기
 2. PRD 파싱:
    - `docs/prd/screens/*.md` → UI 컴포넌트, Zustand 스토어, API 연결 포인트 추출
    - `docs/prd/endpoints/*.md` → API 목록, 데이터 모델, 비즈니스 규칙 추출
-3. 기존 코드베이스 탐색 (기존 도메인 패턴 파악)
-4. PRD 기반 sub-task 분해 (2~4개)
+3. PRD 기반 sub-task 분해 (2~4개)
 
 **PRD가 없는 경우:**
 1. 요청 텍스트에서 도메인, 기능 범위, 우선순위 파악
-2. 기존 코드베이스 탐색
-3. 구현 범위 정의 및 sub-task 분해
+2. 구현 범위 정의 및 sub-task 분해
 
 ### 칸반 등록 순서
 
@@ -121,6 +168,10 @@ Team Lead가 직접 수행합니다.
      title: '[Frontend] ...',
      description: '''
        ## [역할] 작업명
+
+       ### 작업 디렉토리
+       /Users/sktl/GITHUB/{프로젝트명}/
+       (모든 구현은 이 경로에서 수행합니다)
 
        ### 구현 파일
        - path/to/file.ts — 역할
@@ -175,16 +226,19 @@ TaskCreate: Phase 1 Tasks
 ```markdown
 ## Task: {docNumber}.{n} Frontend 구현
 
-### 작업 범위
-- types/{domain}.ts: TypeScript 타입 정의
-- api/{domain}.ts: API 호출 함수 (kanbanApi 패턴 참조)
-- stores/{domain}Store.ts: Zustand + devtools 스토어
-- components/{Domain}*.tsx: UI 컴포넌트
-- (필요 시) App.tsx 업데이트
+### 작업 디렉토리 (cwd)
+/Users/sktl/GITHUB/{프로젝트명}/
+(모든 파일 생성 및 수정은 이 경로를 기준으로 합니다)
 
-### 참고 파일
-- apps/web/src/domains/kanban/ (기존 패턴 참조)
-- apps/web/src/shared/lib/httpClient.ts
+### 작업 범위
+- frontend/src/domains/{domain}/types/{domain}.ts: TypeScript 타입 정의
+- frontend/src/domains/{domain}/api/{domain}.ts: API 호출 함수
+- frontend/src/domains/{domain}/stores/{domain}Store.ts: Zustand + devtools 스토어
+- frontend/src/domains/{domain}/components/{Domain}*.tsx: UI 컴포넌트
+
+### 참고 표준
+- /Users/sktl/GITHUB/dev-standards/docs/references/coding-patterns.md
+- /Users/sktl/GITHUB/dev-standards/templates/claude-agents/react-specialist.md
 
 ### 칸반 업데이트 (MCP 도구 사용)
 1. kanban_move_task(taskId: '{sub-task ID}', columnId: 'in-progress')
@@ -205,13 +259,18 @@ TaskCreate: Phase 1 Tasks
 ```markdown
 ## Task: {docNumber}.{n} Backend 구현
 
-### 작업 범위
-- apps/server/src/routes/{domain}.ts: 엔드포인트
-- apps/server/src/auth/ 또는 도메인 로직
+### 작업 디렉토리 (cwd)
+/Users/sktl/GITHUB/{프로젝트명}/
+(모든 파일 생성 및 수정은 이 경로를 기준으로 합니다)
 
-### 참고 파일
-- apps/server/src/routes/tasks.ts (기존 패턴 참조)
-- apps/server/src/types.ts
+### 작업 범위
+- backend/app/routers/{domain}.py: FastAPI 라우터
+- backend/app/schemas/{domain}.py: Pydantic 스키마
+- backend/app/services/{domain}.py: 비즈니스 로직 (필요 시)
+
+### 참고 표준
+- /Users/sktl/GITHUB/dev-standards/docs/references/coding-patterns.md
+- python3 /Users/sktl/GITHUB/dev-standards/scripts/generators/generate_api.py (코드 생성기)
 
 ### 칸반 업데이트 (MCP 도구 사용)
 1. kanban_move_task(taskId: '{sub-task ID}', columnId: 'in-progress')
@@ -363,6 +422,9 @@ Team Lead가 직접 수행합니다.
 ```markdown
 ## 구현 완료 보고
 
+### 독립 프로젝트 경로
+/Users/sktl/GITHUB/{프로젝트명}/
+
 ### 생성/수정된 파일
 [파일 목록]
 
@@ -416,13 +478,26 @@ backlog 태스크가 생성될 때 자동으로 이 에이전트가 실행될 �
 @kanban-team SKTL-0005 장바구니 기능 구현
 docs/prd/endpoints/cart.md, docs/prd/screens/cart-list.md 참조
 
-→ Phase 0: PRD 파싱 → sub-task 분해
-           SKTL-0005.1 [Frontend] 장바구니 UI 컴포넌트
-           SKTL-0005.2 [Backend] 장바구니 API 엔드포인트
-           SKTL-0005.3 [Test] 테스트 시나리오
+→ Phase 0-A: 슬러그 결정 → "cart"
+             프로젝트명: sktl-0005-cart
+             프로젝트 경로: /Users/sktl/GITHUB/sktl-0005-cart/
+
+→ Phase 0-B: create-project.sh --name sktl-0005-cart --type fullstack
+             → 독립 git 레포 초기화
+
+→ Phase 0-C: 칸반 태스크 description에 프로젝트 경로 기록
+
+→ Phase 0-D: PRD 파싱 → sub-task 분해
+             SKTL-0005.1 [Frontend] 장바구니 UI 컴포넌트
+               cwd: /Users/sktl/GITHUB/sktl-0005-cart/
+             SKTL-0005.2 [Backend] 장바구니 API 엔드포인트
+               cwd: /Users/sktl/GITHUB/sktl-0005-cart/
+             SKTL-0005.3 [Test] 테스트 시나리오
+               cwd: /Users/sktl/GITHUB/sktl-0005-cart/
 
 → Phase 1: TeamCreate('SKTL-0005-team')
            Task([SKTL-0005.1, SKTL-0005.2]) 병렬 실행
+           (각 Agent는 /Users/sktl/GITHUB/sktl-0005-cart/ 에서 구현)
 
 → Phase 2: reviewer + tester 병렬 실행
 
