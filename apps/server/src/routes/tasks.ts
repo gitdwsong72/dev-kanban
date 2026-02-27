@@ -14,7 +14,18 @@ const router = Router();
 function triggerClaudeCode(task: Task): void {
   if (process.env['KANBAN_AUTO_TRIGGER'] !== 'true') return;
 
-  const prompt = `@kanban-team ${task.docNumber} ${task.title}\n\n요청 내용: ${task.description}\n\n위 요청을 칸반 워크플로우에 따라 처리해주세요. sub-task로 분해하고 병렬 에이전트를 활용하세요.`;
+  const slug = task.title
+    .toLowerCase()
+    .replace(/[^a-z0-9가-힣\s]/g, '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .join('-')
+    .replace(/[^a-z0-9-]/g, '') || 'project';
+  const projectName = `sktl-${task.docNumber.toLowerCase().replace('sktl-', '')}-${slug}`;
+  const projectPath = `/Users/sktl/GITHUB/${projectName}/`;
+
+  const prompt = `@kanban-team ${task.docNumber} ${task.title}\n\n요청 내용: ${task.description}\n\n독립 프로젝트 경로: ${projectPath}\n프로젝트명: ${projectName}\n\n위 요청을 칸반 워크플로우에 따라 처리해주세요. sub-task로 분해하고 병렬 에이전트를 활용하세요.\n독립 프로젝트(${projectPath})를 생성하고 모든 구현을 해당 경로에서 수행하세요.`;
 
   const claudeProc = spawn('claude', ['-p', prompt, '--dangerously-skip-permissions'], {
     cwd: process.cwd(),

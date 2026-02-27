@@ -31,6 +31,7 @@ export interface Task {
   order: number;
   parentTaskId?: string;   // 서브태스크인 경우 부모 태스크 ID
   triggeredAt?: string;    // AI 처리 트리거된 시각
+  projectPath?: string;    // 독립 프로젝트 경로 (예: /Users/sktl/GITHUB/sktl-0005-login/)
 }
 
 export interface BoardStats {
